@@ -955,14 +955,15 @@ function mixdown(){if(!ac)return;const t=ac.currentTime,alive=new Set();
 const kill=c=>{const t=ac.currentTime;c.g.gain.cancelScheduledValues(t);c.g.gain.setTargetAtTime(0,t,.006);try{c.s.stop(t+.05)}catch(e){}};
 /* agenda una capa en el bloque k; si ya empezó, entra en el punto exacto */
 function fire(k,t,keep){
-  const at=T0+k*DUR,now=ac.currentTime,s=ac.createBufferSource(),g=ac.createGain(),n=nodes[t.id]??=chain(ac,bus,t.l,t.l.fx?gainOf(t.l.v.vol):0);
+  if(!nodes[t.id]){nodes[t.id]=chain(ac,bus,t.l,t.l.fx?gainOf(t.l.v.vol):0);nuevas=true}
+  const at=T0+k*DUR,now=ac.currentTime,s=ac.createBufferSource(),g=ac.createGain(),n=nodes[t.id];
   s.buffer=bufs[t.sig];s.connect(g);g.connect(n.g);
   if(at>now+.004){g.gain.value=1;s.start(at)}else{const o=now+.012-at;if(o>=DUR)return{s,g,sig:t.sig};g.gain.value=0;g.gain.setTargetAtTime(1,now+.012,.004);s.start(now+.012,o)}
   if(!keep&&at+DUR-.006>now+.05){g.gain.setValueAtTime(1,at+DUR-.006);g.gain.linearRampToValueAtTime(0,at+DUR)}
   return{s,g,sig:t.sig};
 }
 /* compara lo agendado con lo que debería sonar y cambia solo lo distinto */
-let congela=false;
+let congela=false,nuevas=false;
 function reconcile(){
   if(!playing||!DUR)return;const now=ac.currentTime,f=mode==='cancion'&&!film?flat():null;
   blocks=blocks.filter(b=>T0+(b.k+1)*DUR>now-.3);
@@ -972,6 +973,7 @@ function reconcile(){
     if(want.every(t=>bufs[t.sig]))for(const id in b.s)if(!ids.has(id)){kill(b.s[id]);delete b.s[id]}
     for(const t of want){const c=b.s[t.id];if(c&&c.sig===t.sig||!bufs[t.sig])continue;if(c)kill(c);b.s[t.id]=fire(b.k,t,nx.get(t.id)===t.sig||t.l.voz&&nx.has(t.id))}
   }
+  if(nuevas){nuevas=false;mixdown()} /* una capa recién conectada nace en cero: aquí toma su volumen */
 }
 function tick(){
   if(!playing||!DUR)return;let add=false;const now=ac.currentTime,ahead=Math.min(DUR*.6,1.3);
